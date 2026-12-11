@@ -223,7 +223,7 @@
             })
         }
 
-                function renderCalendario(){
+        function renderCalendario(){
             const contenitore=document.getElementById("calendario");
             contenitore.innerHTML="";
             const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
@@ -249,13 +249,13 @@
                     el.classList.add("oggi");
                 }
                 
-                // ✅ Colore giorno SELEZIONATO con ORE SALVATE
+                // ✅ Colore giorno con ORE SALVATE
                 (async () => {
                     const oreSalvate = await caricaOreDB(dataString);
                     const totOre = oreSalvate.reduce((a,b) => a+b, 0);
                     if(totOre > 0) {
-                        el.style.background = "#dcfce7"; // verde chiaro
-                        el.style.border = "2px solid #16a34a"; // verde scuro
+                        el.style.background = "#dcfce7";
+                        el.style.border = "2px solid #16a34a";
                     }
                 })();
 
@@ -270,8 +270,8 @@
                 };
                 contenitore.appendChild(el);
             }
-                }
-        
+        }
+
         function mesePrecedente(){
             dataVisualizzata.setMonth(dataVisualizzata.getMonth()-1);
             renderCalendario();
@@ -290,11 +290,11 @@
             if(!validaOre(o1,o2,o3)) return;
 
             await salvaOreDB(giornoAttivo,[o1,o2,o3]);
-renderCalendario(); // ✅ Ricarica subito i colori
-alert("✅ Ore salvate correttamente!");
-            
+            renderCalendario();
+            alert("✅ Ore salvate correttamente!");
+        }
 
-                        async function generaPDF(){
+        async function generaPDF(){
             const {jsPDF}=window.jspdf;
             const doc=new jsPDF();
             const idx=Number(document.getElementById("selPersona").value);
@@ -326,10 +326,10 @@ alert("✅ Ore salvate correttamente!");
             doc.text("TOTALE ORE: "+oreTot,20,y+15);
             doc.text("IMPORTO DOVUTO: "+importo.toFixed(2)+" €",20,y+30);
             doc.save("Resoconto_"+nome+".pdf");
-                        }
-        
+        }
 
-        async function esportaBackup(){
+    
+            async function esportaBackup(){
             const tuttiOre = await caricaTuttiDati();
             const backup = {
                 nomi: nomi,
