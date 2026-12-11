@@ -223,7 +223,7 @@
             })
         }
 
-        function renderCalendario(){
+                function renderCalendario(){
             const contenitore=document.getElementById("calendario");
             contenitore.innerHTML="";
             const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
@@ -243,7 +243,22 @@
                 el.className="giorno";
                 const dataString=`${dataVisualizzata.getFullYear()}-${String(dataVisualizzata.getMonth()+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
                 el.innerText=g;
-                if(oggi.getDate()===g && oggi.getMonth()===dataVisualizzata.getMonth() && oggi.getFullYear()===dataVisualizzata.getFullYear()) el.classList.add("oggi");
+                
+                // ✅ Colore giorno CORRENTE
+                if(oggi.getDate()===g && oggi.getMonth()===dataVisualizzata.getMonth() && oggi.getFullYear()===dataVisualizzata.getFullYear()) {
+                    el.classList.add("oggi");
+                }
+                
+                // ✅ Colore giorno SELEZIONATO con ORE SALVATE
+                (async () => {
+                    const oreSalvate = await caricaOreDB(dataString);
+                    const totOre = oreSalvate.reduce((a,b) => a+b, 0);
+                    if(totOre > 0) {
+                        el.style.background = "#dcfce7"; // verde chiaro
+                        el.style.border = "2px solid #16a34a"; // verde scuro
+                    }
+                })();
+
                 el.onclick=async ()=>{
                     giornoAttivo=dataString;
                     document.getElementById("giornoSelezionato").innerText="Giorno selezionato: "+dataString;
@@ -255,8 +270,8 @@
                 };
                 contenitore.appendChild(el);
             }
-        }
-
+                }
+        
         function mesePrecedente(){
             dataVisualizzata.setMonth(dataVisualizzata.getMonth()-1);
             renderCalendario();
