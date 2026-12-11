@@ -309,4 +309,62 @@
             doc.setFontSize(16);
             doc.text("TOTALE ORE: "+oreTot,20,y+15);
             doc.text("IMPORTO DOVUTO: "+importo.to
-      
+            doc.save("Resoconto_"+nome+".pdf");
+        }
+
+        async function esportaBackup(){
+            const tuttiOre = await caricaTuttiDati();
+            const backup = {
+                nomi: nomi,
+                ore: tuttiOre
+            };
+            const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+            const url=URL.createObjectURL(blob);
+            const a=document.createElement("a");
+            a.href=url;
+            a.download="backup_gestione_ore.json";
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function ripristinaBackup(e){
+            const file=e.target.files[0];
+            if(!file) return;
+            const reader=new FileReader();
+            reader.onload=async ev=>{
+                try{
+                    const datiBackup=JSON.parse(ev.target.result);
+                    nomi = datiBackup.nomi;
+                    await salvaImpostazioniDB("nomi",nomi);
+                    for(const riga of datiBackup.ore){
+                        await salvaOreDB(riga.data,riga.ore);
+                    }
+                    aggiornaEtichette();
+                    aggiornaSelect();
+                    renderCalendario();
+                    alert("✅ Backup ripristinato con successo!");
+                }catch(err){
+                    alert("❌ File di backup non valido!");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // ========== REGISTRAZIONE SERVICE WORKER ==========
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js');
+            });
+        }
+
+        // ========== INIZIALIZZAZIONE APP ==========
+        apriDB().then(async ()=>{
+            const nomiSalvati = await caricaImpostazioniDB("nomi");
+            if(nomiSalvati) nomi = nomiSalvati;
+            aggiornaEtichette();
+            aggiornaSelect();
+            renderCalendario();
+        });
+    </script>
+</body>
+</html>
