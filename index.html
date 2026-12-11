@@ -290,8 +290,9 @@
             if(!validaOre(o1,o2,o3)) return;
 
             await salvaOreDB(giornoAttivo,[o1,o2,o3]);
-            alert("✅ Ore salvate correttamente!");
-        }
+renderCalendario(); // ✅ Ricarica subito i colori
+alert("✅ Ore salvate correttamente!");
+            
 
                         async function generaPDF(){
             const {jsPDF}=window.jspdf;
