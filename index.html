@@ -278,7 +278,7 @@
             alert("✅ Ore salvate correttamente!");
         }
 
-        async function generaPDF(){
+                async function generaPDF(){
             const {jsPDF}=window.jspdf;
             const doc=new jsPDF();
             const idx=Number(document.getElementById("selPersona").value);
@@ -308,9 +308,10 @@
             const importo=oreTot*COSTO_ORA;
             doc.setFontSize(16);
             doc.text("TOTALE ORE: "+oreTot,20,y+15);
-            doc.text("IMPORTO DOVUTO: "+importo.to
+            doc.text("IMPORTO DOVUTO: "+importo.toFixed(2)+" €",20,y+30);
             doc.save("Resoconto_"+nome+".pdf");
-        }
+                }
+        
 
         async function esportaBackup(){
             const tuttiOre = await caricaTuttiDati();
