@@ -224,53 +224,91 @@
         }
 
         function renderCalendario(){
-            const contenitore=document.getElementById("calendario");
-            contenitore.innerHTML="";
-            const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
-            document.getElementById("meseCorrente").innerText=mesi[dataVisualizzata.getMonth()]+" "+dataVisualizzata.getFullYear();
-            const primoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth(),1);
-            const ultimoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth()+1,0);
-            const oggi=new Date();
+    const contenitore=document.getElementById("calendario");
+    contenitore.innerHTML="";
+    const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+    const giorniSett=["L","M","M","G","V","S","D"];
+    
+    document.getElementById("meseCorrente").innerText=mesi[dataVisualizzata.getMonth()]+" "+dataVisualizzata.getFullYear();
+    const primoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth(),1);
+    const ultimoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth()+1,0);
+    const oggi=new Date();
 
-            for(let i=0;i<primoGiorno.getDay();i++){
-                const vuoto=document.createElement("div");
-                vuoto.className="giorno";
-                contenitore.appendChild(vuoto);
-            }
+    // Intestazione giorni della settimana
+    giorniSett.forEach(g=>{
+        const intestazione=document.createElement("div");
+        intestazione.className="giorno";
+        intestazione.style.fontWeight="bold";
+        intestazione.style.background="transparent";
+        intestazione.style.border="none";
+        intestazione.innerText=g;
+        contenitore.appendChild(intestazione);
+    });
 
-            for(let g=1;g<=ultimoGiorno.getDate();g++){
-                const el=document.createElement("div");
-                el.className="giorno";
-                const dataString=`${dataVisualizzata.getFullYear()}-${String(dataVisualizzata.getMonth()+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
-                el.innerText=g;
-                
-                // ✅ Colore giorno CORRENTE
-                if(oggi.getDate()===g && oggi.getMonth()===dataVisualizzata.getMonth() && oggi.getFullYear()===dataVisualizzata.getFullYear()) {
-                    el.classList.add("oggi");
-                }
-                
-                // ✅ Colore giorno con ORE SALVATE
-                (async () => {
-                    const oreSalvate = await caricaOreDB(dataString);
-                    const totOre = oreSalvate.reduce((a,b) => a+b, 0);
-                    if(totOre > 0) {
-                        el.style.background = "#dcfce7";
-                        el.style.border = "2px solid #16a34a";
-                    }
-                })();
-
-                el.onclick=async ()=>{
-                    giornoAttivo=dataString;
-                    document.getElementById("giornoSelezionato").innerText="Giorno selezionato: "+dataString;
-                    const oreGiorno = await caricaOreDB(giornoAttivo);
-                    document.getElementById("ore1").value=oreGiorno[0];
-                    document.getElementById("ore2").value=oreGiorno[1];
-                    document.getElementById("ore3").value=oreGiorno[2];
-                    document.getElementById("messaggioValidazione").innerHTML="";
-                };
-                contenitore.appendChild(el);
-            }
+    // Spazi vuoti prima del primo giorno del mese
+    if(primoGiorno.getDay()===0){
+        for(let i=0;i<6;i++){
+            const vuoto=document.createElement("div");
+            vuoto.className="giorno";
+            vuoto.innerText="";
+            contenitore.appendChild(vuoto);
         }
+    }else{
+        for(let i=0;i<primoGiorno.getDay()-1;i++){
+            const vuoto=document.createElement("div");
+            vuoto.className="giorno";
+            vuoto.innerText="";
+            contenitore.appendChild(vuoto);
+        }
+    }
+
+    // Giorni del mese
+    for(let g=1;g<=ultimoGiorno.getDate();g++){
+        const el=document.createElement("div");
+        el.className="giorno";
+        const dataString=`${dataVisualizzata.getFullYear()}-${String(dataVisualizzata.getMonth()+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
+        el.innerText=g;
+        
+        // Giorno corrente (oggi)
+        if(oggi.getDate()===g && oggi.getMonth()===dataVisualizzata.getMonth() && oggi.getFullYear()===dataVisualizzata.getFullYear()) {
+            el.classList.add("oggi");
+        }
+        
+        // ✅ GIORNO SELEZIONATO (cerchiato/evidenziato)
+        if(giornoAttivo === dataString){
+            el.style.border = "3px solid #ef4444"; // bordo rosso spesso
+            el.style.boxShadow = "0 0 0 2px rgba(239, 68, 68, 0.3)";
+        }
+        
+        // Giorni con ore salvate
+        (async () => {
+            const oreSalvate = await caricaOreDB(dataString);
+            const totOre = oreSalvate.reduce((a,b) => a+b, 0);
+            if(totOre > 0) {
+                el.style.background = "#dcfce7";
+                el.style.border = "2px solid #16a34a";
+            }
+            // Se è anche il giorno selezionato, sovrascriviamo il bordo
+            if(giornoAttivo === dataString){
+                el.style.border = "3px solid #ef4444";
+                el.style.boxShadow = "0 0 0 2px rgba(239, 68, 68, 0.3)";
+            }
+        })();
+
+        el.onclick=async ()=>{
+            giornoAttivo=dataString;
+            document.getElementById("giornoSelezionato").innerText="Giorno selezionato: "+dataString;
+            const oreGiorno = await caricaOreDB(giornoAttivo);
+            document.getElementById("ore1").value=oreGiorno[0];
+            document.getElementById("ore2").value=oreGiorno[1];
+            document.getElementById("ore3").value=oreGiorno[2];
+            document.getElementById("messaggioValidazione").innerHTML="";
+            renderCalendario(); // ✅ Ridisegna subito il calendario per mostrare l'evidenziazione!
+        };
+        contenitore.appendChild(el);
+    }
+        }
+        
 
         function mesePrecedente(){
             dataVisualizzata.setMonth(dataVisualizzata.getMonth()-1);
