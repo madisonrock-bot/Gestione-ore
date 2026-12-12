@@ -70,6 +70,13 @@
         <button onclick="salvaOreGiorno()">Salva ore del giorno</button>
     </div>
 
+    <!-- 📊 RIEPILOGO SETTIMANALE -->
+    <div class="card">
+        <h3>📊 Riepilogo Settimanale</h3>
+        <div id="riepilogoSettimana" style="line-height:1.8;padding:4px 0"></div>
+    </div>
+    
+    
     <div class="card">
         <h2>📄 Genera PDF Resoconto Settimanale</h2>
         <p>Seleziona persona:</p>
@@ -177,6 +184,44 @@
             })
         }
 
+        async function calcolaRiepilogoSettimanale(){
+    const oggi = new Date(dataVisualizzata);
+    const inizioSett = new Date(oggi);
+    inizioSett.setDate(oggi.getDate() - oggi.getDay());
+    
+    let tot1 = 0, tot2 = 0, tot3 = 0;
+
+    for(let i=0; i<7; i++){
+        const d = new Date(inizioSett);
+        d.setDate(inizioSett.getDate() + i);
+        const s = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const o = await caricaOreDB(s);
+        tot1 += o[0];
+        tot2 += o[1];
+        tot3 += o[2];
+    }
+
+    const totaleGenerale = tot1 + tot2 + tot3;
+    document.getElementById("riepilogoSettimana").innerHTML = 
+    `<div style="display:flex;justify-content:space-between;padding:2px 0">
+        <span><strong>${nomi[0]}:</strong></span>
+        <span>${tot1} ore</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:2px 0">
+        <span><strong>${nomi[1]}:</strong></span>
+        <span>${tot2} ore</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:2px 0">
+        <span><strong>${nomi[2]}:</strong></span>
+        <span>${tot3} ore</span>
+    </div>
+    <div style="border-top:1px solid #ddd;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
+        <span>Totale:</span>
+        <span>${totaleGenerale} ore</span>
+    </div>`;
+}
+
+        
         // ========== VALIDAZIONE ORE ==========
         function validaOre(o1,o2,o3){
             const msg = document.getElementById("messaggioValidazione");
@@ -305,32 +350,36 @@
             document.getElementById("messaggioValidazione").innerHTML="";
             renderCalendario(); // ✅ Ridisegna subito il calendario per mostrare l'evidenziazione!
         };
-        contenitore.appendChild(el);
+                contenitore.appendChild(el);
     }
-        }
-        
+    
+    // Aggiorna il riepilogo dopo aver disegnato il calendario
+    calcolaRiepilogoSettimanale();
+}
 
-        function mesePrecedente(){
-            dataVisualizzata.setMonth(dataVisualizzata.getMonth()-1);
-            renderCalendario();
-        }
-        function meseSuccessivo(){
-            dataVisualizzata.setMonth(dataVisualizzata.getMonth()+1);
-            renderCalendario();
-        }
+async function salvaOreGiorno(){
+    if(!giornoAttivo){alert("Seleziona prima un giorno dal calendario!");return;}
+    const o1 = Number(document.getElementById("ore1").value||0);
+    const o2 = Number(document.getElementById("ore2").value||0);
+    const o3 = Number(document.getElementById("ore3").value||0);
 
-        async function salvaOreGiorno(){
-            if(!giornoAttivo){alert("Seleziona prima un giorno dal calendario!");return;}
-            const o1 = Number(document.getElementById("ore1").value||0);
-            const o2 = Number(document.getElementById("ore2").value||0);
-            const o3 = Number(document.getElementById("ore3").value||0);
+    if(!validaOre(o1,o2,o3)) return;
 
-            if(!validaOre(o1,o2,o3)) return;
+    await salvaOreDB(giornoAttivo,[o1,o2,o3]);
+    renderCalendario();
+    calcolaRiepilogoSettimanale();
+    alert("✅ Ore salvate correttamente!");
+}
 
-            await salvaOreDB(giornoAttivo,[o1,o2,o3]);
-            renderCalendario();
-            alert("✅ Ore salvate correttamente!");
-        }
+function mesePrecedente(){
+    dataVisualizzata.setMonth(dataVisualizzata.getMonth()-1);
+    renderCalendario();
+}
+
+function meseSuccessivo(){
+    dataVisualizzata.setMonth(dataVisualizzata.getMonth()+1);
+    renderCalendario();
+}
 
         async function generaPDF(){
             const {jsPDF}=window.jspdf;
