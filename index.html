@@ -420,6 +420,122 @@ function meseSuccessivo(){
             doc.save("Resoconto_"+nome+".pdf");
         }
 
+        // ========== PDF SETTIMANALE PER QUALSIASI SETTIMANA ==========
+async function generaPDFSettimanale(){
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    const idx=Number(document.getElementById("selPersona").value);
+    const nome=nomi[idx];
+    
+    const settimanaInput = document.getElementById("settimanaScelta").value;
+    if(!settimanaInput){
+        alert("Seleziona prima una settimana!");
+        return;
+    }
+    
+    // Converti "2026-W52" in data
+    const [anno, settimana] = settimanaInput.split('-W').map(Number);
+    const primoGiornoAnno = new Date(anno, 0, 1);
+    const giornoSettimana = primoGiornoAnno.getDay();
+    const inizioSett = new Date(primoGiornoAnno);
+    inizioSett.setDate(primoGiornoAnno.getDate() + (settimana - 1) * 7 - (giornoSettimana || 7) + 1);
+    
+    let oreTot=0;
+
+    doc.setFontSize(18);
+    doc.text("Resoconto Settimanale",105,20,{align:"center"});
+    doc.setFontSize(14);
+    doc.text("Persona: "+nome,20,40);
+    doc.text("Settimana: "+inizioSett.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'})+" - "+new Date(inizioSett.getTime()+6*86400000).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}),20,55);
+    doc.text("Costo orario: "+COSTO_ORA+" €/ora",20,70);
+    let y=85;
+
+    for(let i=0;i<7;i++){
+        const d=new Date(inizioSett);
+        d.setDate(inizioSett.getDate()+i);
+        const s=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const o = await caricaOreDB(s);
+        const ore = o[idx];
+        oreTot+=ore;
+        const giorniSett = ["Dom","Lun","Mar","Mer","Gio","Ven","Sab"];
+        doc.text(giorniSett[d.getDay()]+" "+s+" → Ore: "+ore,20,y);
+        y+=10;
+    }
+    const importo=oreTot*COSTO_ORA;
+    doc.setFontSize(16);
+    doc.text("TOTALE ORE SETTIMANA: "+oreTot,20,y+10);
+    doc.text("IMPORTO DOVUTO: "+importo.toFixed(2)+" €",20,y+25);
+    doc.save("Resoconto_"+nome+"_S"+settimana+"_"+anno+".pdf");
+}
+
+// ========== PDF MENSILE TUTTE LE PERSONE ==========
+async function generaPDFMensileTutte(){
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    
+    const meseInput = document.getElementById("meseScelto").value;
+    if(!meseInput){
+        alert("Seleziona prima un mese!");
+        return;
+    }
+    
+    const [anno, mese] = meseInput.split('-').map(Number);
+    const nomeMese = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"][mese-1];
+    const ultimoGiorno = new Date(anno, mese, 0).getDate();
+    
+    doc.setFontSize(18);
+    doc.text("Resoconto Mensile",105,20,{align:"center"});
+    doc.setFontSize(14);
+    doc.text("Mese: "+nomeMese+" "+anno,20,35);
+    doc.text("Costo orario: "+COSTO_ORA+" €/ora",20,50);
+    
+    let y=70;
+    const totaliMese = [0,0,0];
+    
+    // Intestazione tabella
+    doc.setFontSize(12);
+    doc.text("Giorno",20,y);
+    doc.text(nomi[0],60,y,{align:"center"});
+    doc.text(nomi[1],95,y,{align:"center"});
+    doc.text(nomi[2],130,y,{align:"center"});
+    doc.line(20,y+3,140,y+3);
+    y+=12;
+    
+    // Elenco giorni
+    for(let g=1;g<=ultimoGiorno;g++){
+        const s=`${anno}-${String(mese).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
+        const o = await caricaOreDB(s);
+        totaliMese[0]+=o[0];
+        totaliMese[1]+=o[1];
+        totaliMese[2]+=o[2];
+        doc.text(String(g),20,y);
+        doc.text(String(o[0]),60,y,{align:"center"});
+        doc.text(String(o[1]),95,y,{align:"center"});
+        doc.text(String(o[2]),130,y,{align:"center"});
+        y+=8;
+        if(y>270){
+            doc.addPage();
+            y=20;
+        }
+    }
+    
+    y+=8;
+    doc.line(20,y,140,y);
+    y+=8;
+    doc.setFontSize(13);
+    doc.text("TOTALE ORE:",20,y);
+    doc.text(String(totaliMese[0]),60,y,{align:"center"});
+    doc.text(String(totaliMese[1]),95,y,{align:"center"});
+    doc.text(String(totaliMese[2]),130,y,{align:"center"});
+    
+    y+=12;
+    doc.text("IMPORTO:",20,y);
+    doc.text((totaliMese[0]*COSTO_ORA).toFixed(2)+"€",60,y,{align:"center"});
+    doc.text((totaliMese[1]*COSTO_ORA).toFixed(2)+"€",95,y,{align:"center"});
+    doc.text((totaliMese[2]*COSTO_ORA).toFixed(2)+"€",130,y,{align:"center"});
+    
+    doc.save("Resoconto_Mensile_"+nomeMese+"_"+anno+".pdf");
+}
     
             async function esportaBackup(){
             const tuttiOre = await caricaTuttiDati();
@@ -468,12 +584,23 @@ function meseSuccessivo(){
 
         // ========== INIZIALIZZAZIONE APP ==========
         apriDB().then(async ()=>{
-            const nomiSalvati = await caricaImpostazioniDB("nomi");
-            if(nomiSalvati) nomi = nomiSalvati;
-            aggiornaEtichette();
-            aggiornaSelect();
-            renderCalendario();
-        });
+    // Imposta valori di default per settimana e mese
+    const oggi = new Date();
+    document.getElementById("meseScelto").value = oggi.toISOString().slice(0,7);
+    
+    // Calcolo settimana corrente
+    const primoGiornoAnno = new Date(oggi.getFullYear(), 0, 1);
+    const giornoSettimana = primoGiornoAnno.getDay();
+    const numeroSettimana = Math.ceil((oggi - primoGiornoAnno) / (7 * 24 * 60 * 60 * 1000));
+    document.getElementById("settimanaScelta").value = oggi.getFullYear()+"-W"+String(numeroSettimana).padStart(2,'0');
+    
+    // Caricamento dati esistenti
+    const nomiSalvati = await caricaImpostazioniDB("nomi");
+    if(nomiSalvati) nomi = nomiSalvati;
+    aggiornaEtichette();
+    aggiornaSelect();
+    renderCalendario();
+});
     </script>
 </body>
 </html>
