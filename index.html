@@ -11,20 +11,24 @@
         :root{--prim:#2563eb;--sec:#1e40af;--light:#f8fafc;--dark:#1e293b;--gray:#94a3b8;--err:#dc2626;--ok:#16a34a}
         *{box-sizing:border-box;font-family:system-ui,sans-serif;margin:0;padding:0}
         body{background:var(--light);color:var(--dark);padding:12px;max-width:900px;margin:0 auto}
-        h1,h2,h3{text-align:center;margin-bottom:12px}
+        h1,h2,h3,h4{text-align:center;margin-bottom:12px}
+        h4{text-align:left;margin-top:16px;margin-bottom:8px}
         .card{background:white;border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 4px 12px rgba(0,0,0,0.08)}
-        input,button{width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0;font-size:16px}
+        input,button,select{width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0;font-size:16px}
         button{background:var(--prim);color:white;border:none;font-weight:bold;cursor:pointer;transition:0.2s}
         button:hover{background:var(--sec)}
         .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0}
-        .giorno{background:#e2e8f0;padding:8px;border-radius:8px;text-align:center;font-size:14px}
-        .oggi{background:#bfdbfe;border:2px solid var(--prim)}
+        .giorno{background:#e2e8f0;padding:8px;border-radius:8px;text-align:center;font-size:14px;cursor:pointer}
+        .giorno:hover{background:#cbd5e1}
+        .oggi{background:#bfdbfe;border:2px solid var(--prim);font-weight:bold}
+        .giorno-attivo{border:2px solid #f59e0b;background:#fef3c7;font-weight:bold}
+        .giorno-con-ore{background:#dcfce7}
         .controlli-calendario{display:flex;gap:8px;margin:10px 0}
         .controlli-calendario button{width:auto;flex:1}
         .persone{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:16px 0}
         .guida{background:#fefce8;border:1px solid #fef08a;border-radius:12px;padding:14px;margin-top:16px}
-        .backup{display:flex;gap:8px;margin-top:12px}
-        .backup button{width:auto;flex:1}
+        .backup{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+        .backup button{width:auto;flex:1;min-width:140px}
         .errore{color:var(--err);font-weight:bold;padding:8px;background:#fee2e2;border-radius:8px;margin:8px 0;text-align:center}
         .successo{color:var(--ok);font-weight:bold;padding:8px;background:#dcfce7;border-radius:8px;margin:8px 0;text-align:center}
     </style>
@@ -51,7 +55,7 @@
 
     <div class="card">
         <h2>✏️ Inserisci ore per il giorno selezionato</h2>
-        <p id="giornoSelezionato"></p>
+        <p id="giornoSelezionato" style="text-align:center;font-weight:bold;margin:8px 0">Seleziona un giorno dal calendario</p>
         <div id="messaggioValidazione"></div>
         <div class="persone">
             <div>
@@ -64,41 +68,42 @@
             </div>
             <div>
                 <label id="label3"></label>
-                <input type="number" id="ore3" min="0" step="0.5" placeholder="Ore">
+                <input type="text" id="ore3" min="0" step="0.5" placeholder="Ore">
             </div>
         </div>
         <button onclick="salvaOreGiorno()">Salva ore del giorno</button>
     </div>
 
-    <!-- 📊 RIEPILOGO SETTIMANALE -->
     <div class="card">
         <h3>📊 Riepilogo Settimanale</h3>
         <div id="riepilogoSettimana" style="line-height:1.8;padding:4px 0"></div>
     </div>
-    
-    
+
     <div class="card">
-    <h2>📄 Genera PDF Resoconto</h2>
-    
-    <h4>📅 Resoconto Settimanale</h4>
-    <label>Seleziona settimana:</label>
-    <input type="week" id="settimanaScelta" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0">
-    <label>Seleziona persona:</label>
-    <select id="selPersona" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0"></select>
-    <button onclick="generaPDFSettimanale()">📥 Scarica PDF Settimana</button>
+        <h2>📄 Genera PDF Resoconto</h2>
+        
+        <h4>📅 Resoconto Settimanale</h4>
+        <label>Seleziona settimana:</label>
+        <input type="week" id="settimanaScelta">
+        <label>Seleziona persona:</label>
+        <select id="selPersona"></select>
+        <button onclick="generaPDFSettimanale()">📥 Scarica PDF Settimana</button>
 
-    <h4 style="margin-top:20px">📆 Resoconto Mensile</h4>
-    <label>Seleziona mese e anno:</label>
-    <input type="month" id="meseScelto" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0">
-    <button onclick="generaPDFMensileTutte()">📥 Scarica PDF Mese (tutte le persone)</button>
-</div>
-<div style="display:flex;gap:10px;margin:20px 0;flex-wrap:wrap;">
-    <button onclick="esportaBackup()" style="flex:1;min-width:140px;">💾 Esporta Backup</button>
-    <button onclick="document.getElementById('fileBackup').click()" style="flex:1;min-width:140px;">📂 Ripristina Backup</button>
-    <input type="file" id="fileBackup" accept=".json" style="display:none" onchange="ripristinaBackup(event)">
-</div>
+        <h4>📆 Resoconto Mensile</h4>
+        <label>Seleziona mese e anno:</label>
+        <input type="month" id="meseScelto">
+        <button onclick="generaPDFMensileTutte()">📥 Scarica PDF Mese (tutte le persone)</button>
+    </div>
 
-    
+    <div class="card">
+        <h3>💾 Gestione Dati</h3>
+        <div class="backup">
+            <button onclick="esportaBackup()">💾 Esporta Backup</button>
+            <button onclick="document.getElementById('fileBackup').click()">📂 Ripristina Backup</button>
+            <input type="file" id="fileBackup" accept=".json" style="display:none" onchange="ripristinaBackup(event)">
+        </div>
+    </div>
+
     <div class="guida">
         <h3>📖 Mini Guida</h3>
         <p>1️⃣ Inserisci i nomi delle persone e premi "Salva nomi".</p>
@@ -115,21 +120,11 @@
         let dataVisualizzata = new Date();
         let deferredPrompt;
 
-        // ========== POP-UP INSTALLAZIONE PWA ==========
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
-            setTimeout(() => {
-                if(confirm("📱 Vuoi installare Gestione Ore Settimanali sulla schermata home?")){
-                    deferredPrompt.prompt();
-                    deferredPrompt.userChoice.then((choiceResult) => {
-                        deferredPrompt = null;
-                    });
-                }
-            }, 2000);
         });
 
-        // ========== INDEXEDDB ==========
         let db;
         const DB_NOME = "GestioneOreDB";
         const DB_VER = 1;
@@ -194,44 +189,40 @@
         }
 
         async function calcolaRiepilogoSettimanale(){
-    const oggi = new Date(dataVisualizzata);
-    const inizioSett = new Date(oggi);
-    inizioSett.setDate(oggi.getDate() - oggi.getDay());
-    
-    let tot1 = 0, tot2 = 0, tot3 = 0;
-
-    for(let i=0; i<7; i++){
-        const d = new Date(inizioSett);
-        d.setDate(inizioSett.getDate() + i);
-        const s = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        const o = await caricaOreDB(s);
-        tot1 += o[0];
-        tot2 += o[1];
-        tot3 += o[2];
-    }
-
-    const totaleGenerale = tot1 + tot2 + tot3;
-    document.getElementById("riepilogoSettimana").innerHTML = 
-    `<div style="display:flex;justify-content:space-between;padding:2px 0">
-        <span><strong>${nomi[0]}:</strong></span>
-        <span>${tot1} ore</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;padding:2px 0">
-        <span><strong>${nomi[1]}:</strong></span>
-        <span>${tot2} ore</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;padding:2px 0">
-        <span><strong>${nomi[2]}:</strong></span>
-        <span>${tot3} ore</span>
-    </div>
-    <div style="border-top:1px solid #ddd;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
-        <span>Totale:</span>
-        <span>${totaleGenerale} ore</span>
-    </div>`;
-}
-
+            const oggi = new Date(dataVisualizzata);
+            const inizioSett = new Date(oggi);
+            inizioSett.setDate(oggi.getDate() - oggi.getDay());
+            
+            let tot1 = 0, tot2 = 0, tot3 = 0;
+            for(let i=0; i<7; i++){
+                const d = new Date(inizioSett);
+                d.setDate(inizioSett.getDate() + i);
+                const s = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+                const o = await caricaOreDB(s);
+                tot1 += o[0];
+                tot2 += o[1];
+                tot3 += o[2];
+            }
+            const totaleGenerale = tot1 + tot2 + tot3;
+            document.getElementById("riepilogoSettimana").innerHTML = 
+            `<div style="display:flex;justify-content:space-between;padding:2px 0">
+                <span><strong>${nomi[0]}:</strong></span>
+                <span>${tot1} ore</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:2px 0">
+                <span><strong>${nomi[1]}:</strong></span>
+                <span>${tot2} ore</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:2px 0">
+                <span><strong>${nomi[2]}:</strong></span>
+                <span>${tot3} ore</span>
+            </div>
+            <div style="border-top:1px solid #ddd;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
+                <span>Totale:</span>
+                <span>${totaleGenerale} ore</span>
+            </div>`;
+        }
         
-        // ========== VALIDAZIONE ORE ==========
         function validaOre(o1,o2,o3){
             const msg = document.getElementById("messaggioValidazione");
             const maxOreGiorno = 24;
@@ -247,7 +238,6 @@
             return true;
         }
 
-        // ========== FUNZIONI INTERFACCIA ==========
         async function salvaNomi(){
             nomi[0]=document.getElementById("nome1").value||"Persona 1";
             nomi[1]=document.getElementById("nome2").value||"Persona 2";
@@ -255,8 +245,7 @@
             await salvaImpostazioniDB("nomi",nomi);
             aggiornaEtichette();
             aggiornaSelect();
-                aggiornaSelect();
-    calcolaRiepilogoSettimanale(); // ✅ Nuova riga
+            calcolaRiepilogoSettimanale();
         }
 
         function aggiornaEtichette(){
@@ -279,103 +268,85 @@
             })
         }
 
-        function renderCalendario(){
-    const contenitore=document.getElementById("calendario");
-    contenitore.innerHTML="";
-    const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
-    const giorniSett=["L","M","M","G","V","S","D"];
-    
-    document.getElementById("meseCorrente").innerText=mesi[dataVisualizzata.getMonth()]+" "+dataVisualizzata.getFullYear();
-    const primoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth(),1);
-    const ultimoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth()+1,0);
-    const oggi=new Date();
+        async function renderCalendario(){
+            const contenitore=document.getElementById("calendario");
+            contenitore.innerHTML="";
+            const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+            const giorniSett=["L","M","M","G","V","S","D"];
+            
+            document.getElementById("meseCorrente").innerText=mesi[dataVisualizzata.getMonth()]+" "+dataVisualizzata.getFullYear();
+            const primoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth(),1);
+            const ultimoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth()+1,0);
+            const oggi=new Date();
 
-    // Intestazione giorni della settimana
-    giorniSett.forEach(g=>{
-        const intestazione=document.createElement("div");
-        intestazione.className="giorno";
-        intestazione.style.fontWeight="bold";
-        intestazione.style.background="transparent";
-        intestazione.style.border="none";
-        intestazione.innerText=g;
-        contenitore.appendChild(intestazione);
-    });
+            giorniSett.forEach(g=>{
+                const intestazione=document.createElement("div");
+                intestazione.className="giorno";
+                intestazione.style.fontWeight="bold";
+                intestazione.style.background="transparent";
+                intestazione.style.border="none";
+                intestazione.innerText=g;
+                contenitore.appendChild(intestazione);
+            });
 
-    // Spazi vuoti prima del primo giorno del mese
-    if(primoGiorno.getDay()===0){
-        for(let i=0;i<6;i++){
-            const vuoto=document.createElement("div");
-            vuoto.className="giorno";
-            vuoto.innerText="";
-            contenitore.appendChild(vuoto);
-        }
-    }else{
-        for(let i=0;i<primoGiorno.getDay()-1;i++){
-            const vuoto=document.createElement("div");
-            vuoto.className="giorno";
-            vuoto.innerText="";
-            contenitore.appendChild(vuoto);
-        }
-    }
-
-    // Giorni del mese
-    for(let g=1;g<=ultimoGiorno.getDate();g++){
-        const el=document.createElement("div");
-        el.className="giorno";
-        const dataString=`${dataVisualizzata.getFullYear()}-${String(dataVisualizzata.getMonth()+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
-        el.innerText=g;
-        
-        // Giorno corrente (oggi)
-        if(oggi.getDate()===g && oggi.getMonth()===dataVisualizzata.getMonth() && oggi.getFullYear()===dataVisualizzata.getFullYear()) {
-            el.classList.add("oggi");
-        }
-        
-        // ✅ GIORNO SELEZIONATO (cerchiato/evidenziato)
-        if(giornoAttivo === dataString){
-            el.style.border = "3px solid #ef4444"; // bordo rosso spesso
-            el.style.boxShadow = "0 0 0 2px rgba(239, 68, 68, 0.3)";
-        }
-        
-        // Giorni con ore salvate
-        (async () => {
-            const oreSalvate = await caricaOreDB(dataString);
-            const totOre = oreSalvate.reduce((a,b) => a+b, 0);
-            if(totOre > 0) {
-                el.style.background = "#dcfce7";
-                el.style.border = "2px solid #16a34a";
+            let giorniVuoti = primoGiorno.getDay() === 0 ? 6 : primoGiorno.getDay() - 1;
+            for(let i=0;i<giorniVuoti;i++){
+                const vuoto=document.createElement("div");
+                vuoto.className="giorno";
+                vuoto.innerText="";
+                contenitore.appendChild(vuoto);
             }
-            // Se è anche il giorno selezionato, sovrascriviamo il bordo
-            if(giornoAttivo === dataString){
-                el.style.border = "3px solid #ef4444";
-                el.style.boxShadow = "0 0 0 2px rgba(239, 68, 68, 0.3)";
-            }
-        })();
 
-        el.onclick=async ()=>{
-            giornoAttivo=dataString;
-            document.getElementById("giornoSelezionato").innerText="Giorno selezionato: "+dataString;
-            const oreGiorno = await caricaOreDB(giornoAttivo);
-            document.getElementById("ore1").value=oreGiorno[0];
-            document.getElementById("ore2").value=oreGiorno[1];
-            document.getElementById("ore3").value=oreGiorno[2];
-            document.getElementById("messaggioValidazione").innerHTML="";
-            renderCalendario(); // ✅ Ridisegna subito il calendario per mostrare l'evidenziazione!
-        };
+            for(let g=1;g<=ultimoGiorno.getDate();g++){
+                const el=document.createElement("div");
+                el.className="giorno";
+                const dataString=`${dataVisualizzata.getFullYear()}-${String(dataVisualizzata.getMonth()+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
+                el.innerText=g;
+                
+                if(oggi.toDateString() === new Date(dataString+'T00:00:00').toDateString()){
+                    el.classList.add("oggi");
+                }
+                if(giornoAttivo === dataString){
+                    el.classList.add("giorno-attivo");
+                }
+                
+                const oreGiorno = await caricaOreDB(dataString);
+                const sommaOre = oreGiorno[0] + oreGiorno[1] + oreGiorno[2];
+                if(sommaOre > 0){
+                    el.classList.add("giorno-con-ore");
+                }
+
+                el.onclick=()=>apriGiorno(dataString,g);
                 contenitore.appendChild(el);
-    }
+            }
+        }
+
+        async
+async function apriGiorno(dataString,giorno){
+    giornoAttivo = dataString;
+    document.getElementById("giornoSelezionato").innerText = "📅 Giorno: " + giorno + " " + 
+        new Date(dataString+'T00:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'});
     
-    // Aggiorna il riepilogo dopo aver disegnato il calendario
-    calcolaRiepilogoSettimanale();
+    const oreSalvate = await caricaOreDB(dataString);
+    document.getElementById("ore1").value = oreSalvate[0] || '';
+    document.getElementById("ore2").value = oreSalvate[1] || '';
+    document.getElementById("ore3").value = oreSalvate[2] || '';
+    
+    document.getElementById("messaggioValidazione").innerHTML = '';
+    renderCalendario();
 }
 
 async function salvaOreGiorno(){
-    if(!giornoAttivo){alert("Seleziona prima un giorno dal calendario!");return;}
-    const o1 = Number(document.getElementById("ore1").value||0);
-    const o2 = Number(document.getElementById("ore2").value||0);
-    const o3 = Number(document.getElementById("ore3").value||0);
-
+    if(!giornoAttivo){
+        alert("Seleziona prima un giorno dal calendario!");
+        return;
+    }
+    const o1 = parseFloat(document.getElementById("ore1").value) || 0;
+    const o2 = parseFloat(document.getElementById("ore2").value) || 0;
+    const o3 = parseFloat(document.getElementById("ore3").value) || 0;
+    
     if(!validaOre(o1,o2,o3)) return;
-
+    
     await salvaOreDB(giornoAttivo,[o1,o2,o3]);
     renderCalendario();
     calcolaRiepilogoSettimanale();
@@ -392,41 +363,7 @@ function meseSuccessivo(){
     renderCalendario();
 }
 
-        async function generaPDF(){
-            const {jsPDF}=window.jspdf;
-            const doc=new jsPDF();
-            const idx=Number(document.getElementById("selPersona").value);
-            const nome=nomi[idx];
-            let oreTot=0;
-            const oggi=new Date();
-            const inizioSett=new Date(oggi);
-            inizioSett.setDate(oggi.getDate()-oggi.getDay());
-
-            doc.setFontSize(18);
-            doc.text("Resoconto Settimanale",105,20,{align:"center"});
-            doc.setFontSize(14);
-            doc.text("Persona: "+nome,20,40);
-            doc.text("Costo orario: "+COSTO_ORA+" €/ora",20,55);
-            let y=70;
-
-            for(let i=0;i<7;i++){
-                const d=new Date(inizioSett);
-                d.setDate(inizioSett.getDate()+i);
-                const s=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-                const o = await caricaOreDB(s);
-                const ore = o[idx];
-                oreTot+=ore;
-                doc.text("- "+s+" → Ore: "+ore,20,y);
-                y+=12;
-            }
-            const importo=oreTot*COSTO_ORA;
-            doc.setFontSize(16);
-            doc.text("TOTALE ORE: "+oreTot,20,y+15);
-            doc.text("IMPORTO DOVUTO: "+importo.toFixed(2)+" €",20,y+30);
-            doc.save("Resoconto_"+nome+".pdf");
-        }
-
-        // ========== PDF SETTIMANALE PER QUALSIASI SETTIMANA ==========
+// ========== PDF SETTIMANALE PER QUALSIASI SETTIMANA ==========
 async function generaPDFSettimanale(){
     const {jsPDF}=window.jspdf;
     const doc=new jsPDF();
@@ -439,7 +376,6 @@ async function generaPDFSettimanale(){
         return;
     }
     
-    // Converti "2026-W52" in data
     const [anno, settimana] = settimanaInput.split('-W').map(Number);
     const primoGiornoAnno = new Date(anno, 0, 1);
     const giornoSettimana = primoGiornoAnno.getDay();
@@ -463,8 +399,8 @@ async function generaPDFSettimanale(){
         const o = await caricaOreDB(s);
         const ore = o[idx];
         oreTot+=ore;
-        const giorniSett = ["Dom","Lun","Mar","Mer","Gio","Ven","Sab"];
-        doc.text(giorniSett[d.getDay()]+" "+s+" → Ore: "+ore,20,y);
+        const giorniSett = ["Domenica","Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato"];
+        doc.text(giorniSett[d.getDay()]+" "+d.toLocaleDateString('it-IT')+": "+ore+" ore",20,y);
         y+=10;
     }
     const importo=oreTot*COSTO_ORA;
@@ -498,114 +434,132 @@ async function generaPDFMensileTutte(){
     let y=70;
     const totaliMese = [0,0,0];
     
-    // Intestazione tabella
-    doc.setFontSize(12);
-    doc.text("Giorno",20,y);
-    doc.text(nomi[0],60,y,{align:"center"});
-    doc.text(nomi[1],95,y,{align:"center"});
-    doc.text(nomi[2],130,y,{align:"center"});
-    doc.line(20,y+3,140,y+3);
-    y+=12;
+    doc.setFontSize(11);
+    doc.text("Giorno",15,y);
+    doc.text(nomi[0],55,y,{align:"center"});
+    doc.text(nomi[1],90,y,{align:"center"});
+    doc.text(nomi[2],125,y,{align:"center"});
+    doc.line(15,y+3,135,y+3);
+    y+=10;
     
-    // Elenco giorni
     for(let g=1;g<=ultimoGiorno;g++){
         const s=`${anno}-${String(mese).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
         const o = await caricaOreDB(s);
         totaliMese[0]+=o[0];
         totaliMese[1]+=o[1];
         totaliMese[2]+=o[2];
-        doc.text(String(g),20,y);
-        doc.text(String(o[0]),60,y,{align:"center"});
-        doc.text(String(o[1]),95,y,{align:"center"});
-        doc.text(String(o[2]),130,y,{align:"center"});
-        y+=8;
-        if(y>270){
+        doc.text(String(g),15,y);
+        doc.text(String(o[0]),55,y,{align:"center"});
+        doc.text(String(o[1]),90,y,{align:"center"});
+        doc.text(String(o[2]),125,y,{align:"center"});
+        y+=7;
+        if(y>275){
             doc.addPage();
             y=20;
         }
     }
     
+    y+=5;
+    doc.line(15,y,135,y);
     y+=8;
-    doc.line(20,y,140,y);
-    y+=8;
-    doc.setFontSize(13);
-    doc.text("TOTALE ORE:",20,y);
-    doc.text(String(totaliMese[0]),60,y,{align:"center"});
-    doc.text(String(totaliMese[1]),95,y,{align:"center"});
-    doc.text(String(totaliMese[2]),130,y,{align:"center"});
+    doc.setFontSize(12);
+    doc.text("TOTALE ORE:",15,y);
+    doc.text(String(totaliMese[0]),55,y,{align:"center"});
+    doc.text(String(totaliMese[1]),90,y,{align:"center"});
+    doc.text(String(totaliMese[2]),125,y,{align:"center"});
     
     y+=12;
-    doc.text("IMPORTO:",20,y);
-    doc.text((totaliMese[0]*COSTO_ORA).toFixed(2)+"€",60,y,{align:"center"});
-    doc.text((totaliMese[1]*COSTO_ORA).toFixed(2)+"€",95,y,{align:"center"});
-    doc.text((totaliMese[2]*COSTO_ORA).toFixed(2)+"€",130,y,{align:"center"});
+    doc.text("IMPORTO €:",15,y);
+    doc.text((totaliMese[0]*COSTO_ORA).toFixed(2),55,y,{align:"center"});
+    doc.text((totaliMese[1]*COSTO_ORA).toFixed(2),90,y,{align:"center"});
+    doc.text((totaliMese[2]*COSTO_ORA).toFixed(2),125,y,{align:"center"});
     
     doc.save("Resoconto_Mensile_"+nomeMese+"_"+anno+".pdf");
 }
+
+// ========== ESPORTA BACKUP ==========
+async function esportaBackup(){
+    const tuttiDati = await caricaTuttiDati();
+    const backup = {
+        versione: "1.0",
+        data: new Date().toISOString(),
+        nomi: nomi,
+        ore: tuttiDati
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = "backup_ore_"+new Date().toISOString().slice(0,10)+".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    alert("✅ Backup esportato con successo!");
+}
+
+// ========== RIPRISTINA BACKUP ==========
+async function ripristinaBackup(event){
+    const file = event.target.files[0];
+    if(!file) return;
+    if(!confirm("⚠️ Attenzione: i dati attuali verranno sostituiti. Continuare?")) {
+        event.target.value = "";
+        return;
+    }
     
-            async function esportaBackup(){
-            const tuttiOre = await caricaTuttiDati();
-            const backup = {
-                nomi: nomi,
-                ore: tuttiOre
-            };
-            const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
-            const url=URL.createObjectURL(blob);
-            const a=document.createElement("a");
-            a.href=url;
-            a.download="backup_gestione_ore.json";
-            a.click();
-            URL.revokeObjectURL(url);
+    const reader = new FileReader();
+    reader.onload = async function(e){
+        try {
+            const backup = JSON.parse(e.target.result);
+            if(!backup.ore || !backup.nomi) throw new Error("File non valido");
+            
+            nomi = backup.nomi;
+            document.getElementById("nome1").value = nomi[0];
+            document.getElementById("nome2").value = nomi[1];
+            document.getElementById("nome3").value = nomi[2];
+            aggiornaEtichette();
+            aggiornaSelect();
+            calcolaRiepilogoSettimanale();
+            
+            const tx = db.transaction("oreGiornaliere", "readwrite");
+            await tx.objectStore("oreGiornaliere").clear();
+            for(const riga of backup.ore){
+                await tx.objectStore("oreGiornaliere").put(riga);
+            }
+            await tx.complete;
+            
+            renderCalendario();
+            alert("✅ Backup ripristinato con successo!");
+        } catch(err) {
+            alert("❌ Errore nel ripristino: "+err.message);
         }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+}
 
-        async function ripristinaBackup(e){
-            const file=e.target.files[0];
-            if(!file) return;
-            const reader=new FileReader();
-            reader.onload=async ev=>{
-                try{
-                    const datiBackup=JSON.parse(ev.target.result);
-                    nomi = datiBackup.nomi;
-                    await salvaImpostazioniDB("nomi",nomi);
-                    for(const riga of datiBackup.ore){
-                        await salvaOreDB(riga.data,riga.ore);
-                    }
-                    aggiornaEtichette();
-                    aggiornaSelect();
-                    renderCalendario();
-                    alert("✅ Backup ripristinato con successo!");
-                }catch(err){
-                    alert("❌ File di backup non valido!");
-                }
-            };
-            reader.readAsText(file);
-        }
+// ========== REGISTRAZIONE SERVICE WORKER ==========
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js')
+            .then(reg => console.log("Service Worker registrato"))
+            .catch(err => console.log("Service Worker errore:", err));
+    });
+}
 
-        // ========== REGISTRAZIONE SERVICE WORKER ==========
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./service-worker.js');
-            });
-        }
-
-        // ========== INIZIALIZZAZIONE APP ==========
-        apriDB().then(async ()=>{
-    // Imposta valori di default per settimana e mese
+// ========== INIZIALIZZAZIONE APP ==========
+apriDB().then(async ()=>{
     const oggi = new Date();
     document.getElementById("meseScelto").value = oggi.toISOString().slice(0,7);
     
-    // Calcolo settimana corrente
     const primoGiornoAnno = new Date(oggi.getFullYear(), 0, 1);
     const giornoSettimana = primoGiornoAnno.getDay();
     const numeroSettimana = Math.ceil((oggi - primoGiornoAnno) / (7 * 24 * 60 * 60 * 1000));
     document.getElementById("settimanaScelta").value = oggi.getFullYear()+"-W"+String(numeroSettimana).padStart(2,'0');
     
-    // Caricamento dati esistenti
     const nomiSalvati = await caricaImpostazioniDB("nomi");
     if(nomiSalvati) nomi = nomiSalvati;
     aggiornaEtichette();
     aggiornaSelect();
     renderCalendario();
+    calcolaRiepilogoSettimanale();
 });
     </script>
 </body>
