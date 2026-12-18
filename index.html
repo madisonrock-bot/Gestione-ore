@@ -78,17 +78,20 @@
     
     
     <div class="card">
-        <h2>📄 Genera PDF Resoconto Settimanale</h2>
-        <p>Seleziona persona:</p>
-        <select id="selPersona" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0"></select>
-        <button onclick="generaPDF()">Scarica PDF settimanale</button>
-    </div>
+    <h2>📄 Genera PDF Resoconto</h2>
+    
+    <h4>📅 Resoconto Settimanale</h4>
+    <label>Seleziona settimana:</label>
+    <input type="week" id="settimanaScelta" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0">
+    <label>Seleziona persona:</label>
+    <select id="selPersona" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0"></select>
+    <button onclick="generaPDFSettimanale()">📥 Scarica PDF Settimana</button>
 
-    <div class="card backup">
-        <button onclick="esportaBackup()">💾 Esporta Backup</button>
-        <button onclick="document.getElementById('fileBackup').click()">📂 Ripristina Backup</button>
-        <input type="file" id="fileBackup" accept=".json" style="display:none" onchange="ripristinaBackup(event)">
-    </div>
+    <h4 style="margin-top:20px">📆 Resoconto Mensile</h4>
+    <label>Seleziona mese e anno:</label>
+    <input type="month" id="meseScelto" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0">
+    <button onclick="generaPDFMensileTutte()">📥 Scarica PDF Mese (tutte le persone)</button>
+</div>
 
     <div class="guida">
         <h3>📖 Mini Guida</h3>
