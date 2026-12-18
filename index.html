@@ -92,7 +92,13 @@
     <input type="month" id="meseScelto" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0">
     <button onclick="generaPDFMensileTutte()">📥 Scarica PDF Mese (tutte le persone)</button>
 </div>
+<div style="display:flex;gap:10px;margin:20px 0;flex-wrap:wrap;">
+    <button onclick="esportaBackup()" style="flex:1;min-width:140px;">💾 Esporta Backup</button>
+    <button onclick="document.getElementById('fileBackup').click()" style="flex:1;min-width:140px;">📂 Ripristina Backup</button>
+    <input type="file" id="fileBackup" accept=".json" style="display:none" onchange="ripristinaBackup(event)">
+</div>
 
+    
     <div class="guida">
         <h3>📖 Mini Guida</h3>
         <p>1️⃣ Inserisci i nomi delle persone e premi "Salva nomi".</p>
