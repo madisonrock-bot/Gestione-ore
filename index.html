@@ -268,58 +268,92 @@
             })
         }
 
-        async function renderCalendario(){
-            const contenitore=document.getElementById("calendario");
-            contenitore.innerHTML="";
-            const mesi=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
-            const giorniSett=["L","M","M","G","V","S","D"];
-            
-            document.getElementById("meseCorrente").innerText=mesi[dataVisualizzata.getMonth()]+" "+dataVisualizzata.getFullYear();
-            const primoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth(),1);
-            const ultimoGiorno=new Date(dataVisualizzata.getFullYear(),dataVisualizzata.getMonth()+1,0);
-            const oggi=new Date();
+ function renderCalendario(){
+    const contenitore = document.getElementById("calendario");
+    contenitore.innerHTML = "";
 
-            giorniSett.forEach(g=>{
-                const intestazione=document.createElement("div");
-                intestazione.className="giorno";
-                intestazione.style.fontWeight="bold";
-                intestazione.style.background="transparent";
-                intestazione.style.border="none";
-                intestazione.innerText=g;
-                contenitore.appendChild(intestazione);
-            });
+    const mesi = [
+        "Gennaio","Febbraio","Marzo","Aprile",
+        "Maggio","Giugno","Luglio","Agosto",
+        "Settembre","Ottobre","Novembre","Dicembre"
+    ];
+    const giorniSett = ["L","M","M","G","V","S","D"];
 
-            let giorniVuoti = primoGiorno.getDay() === 0 ? 6 : primoGiorno.getDay() - 1;
-            for(let i=0;i<giorniVuoti;i++){
-                const vuoto=document.createElement("div");
-                vuoto.className="giorno";
-                vuoto.innerText="";
-                contenitore.appendChild(vuoto);
+    document.getElementById("meseCorrente").innerText =
+        mesi[dataVisualizzata.getMonth()] + " " + dataVisualizzata.getFullYear();
+
+    const anno = dataVisualizzata.getFullYear();
+    const mese = dataVisualizzata.getMonth();
+
+    const primoGiorno = new Date(anno, mese, 1);
+    const ultimoGiorno = new Date(anno, mese + 1, 0);
+    const oggi = new Date();
+
+    // Intestazione
+    giorniSett.forEach(g => {
+        const intestazione = document.createElement("div");
+        intestazione.className = "giorno";
+        intestazione.style.fontWeight = "bold";
+        intestazione.style.background = "transparent";
+        intestazione.style.border = "none";
+        intestazione.innerText = g;
+        contenitore.appendChild(intestazione);
+    });
+
+    // Spazi vuoti
+    let giorniVuoti = primoGiorno.getDay() === 0 ? 6 : primoGiorno.getDay() - 1;
+
+    for(let i = 0; i < giorniVuoti; i++){
+        const vuoto = document.createElement("div");
+        vuoto.className = "giorno";
+        vuoto.innerText = "";
+        contenitore.appendChild(vuoto);
+    }
+
+    // Carica tutti i dati
+    caricaTuttiDati().then(tuttiDati => {
+        const mappaOre = {};
+
+        tuttiDati.forEach(riga => {
+            mappaOre[riga.data] = riga.ore;
+        });
+
+        for(let g = 1; g <= ultimoGiorno.getDate(); g++){
+            const el = document.createElement("div");
+            el.className = "giorno";
+
+            const dataString =
+                `${anno}-${String(mese + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
+
+            el.innerText = g;
+
+            const dataGiorno = new Date(dataString + "T00:00:00");
+
+            if(oggi.toDateString() === dataGiorno.toDateString()){
+                el.classList.add("oggi");
             }
 
-            for(let g=1;g<=ultimoGiorno.getDate();g++){
-                const el=document.createElement("div");
-                el.className="giorno";
-                const dataString=`${dataVisualizzata.getFullYear()}-${String(dataVisualizzata.getMonth()+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
-                el.innerText=g;
-                
-                if(oggi.toDateString() === new Date(dataString+'T00:00:00').toDateString()){
-                    el.classList.add("oggi");
-                }
-                if(giornoAttivo === dataString){
-                    el.classList.add("giorno-attivo");
-                }
-                
-                const oreGiorno = await caricaOreDB(dataString);
-                const sommaOre = oreGiorno[0] + oreGiorno[1] + oreGiorno[2];
-                if(sommaOre > 0){
-                    el.classList.add("giorno-con-ore");
-                }
-
-                el.onclick=()=>apriGiorno(dataString,g);
-                contenitore.appendChild(el);
+            if(giornoAttivo === dataString){
+                el.classList.add("giorno-attivo");
             }
+
+            const oreGiorno = mappaOre[dataString] || [0, 0, 0];
+            const sommaOre = Number(oreGiorno[0]) + Number(oreGiorno[1]) + Number(oreGiorno[2]);
+
+            if(sommaOre > 0){
+                el.classList.add("giorno-con-ore");
+            }
+
+            el.onclick = () => apriGiorno(dataString, g);
+            contenitore.appendChild(el);
         }
+    }).catch(err => {
+        console.error("Errore caricamento calendario:", err);
+        contenitore.innerHTML =
+            "<div style='grid-column:1/-1;color:red'>Errore nel caricamento del calendario</div>";
+    });
+}
+
 
         async
 async function apriGiorno(dataString,giorno){
