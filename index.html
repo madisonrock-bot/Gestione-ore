@@ -68,7 +68,7 @@
             </div>
             <div>
                 <label id="label3"></label>
-                <input type="text" id="ore3" min="0" step="0.5" placeholder="Ore">
+                <input type="number" id="ore3" min="0" step="0.5" placeholder="Ore">
             </div>
         </div>
         <button onclick="salvaOreGiorno()">Salva ore del giorno</button>
@@ -81,7 +81,6 @@
 
     <div class="card">
         <h2>📄 Genera PDF Resoconto</h2>
-        
         <h4>📅 Resoconto Settimanale</h4>
         <label>Seleziona settimana:</label>
         <input type="week" id="settimanaScelta">
@@ -106,495 +105,663 @@
 
     <div class="guida">
         <h3>📖 Mini Guida</h3>
-        <p>1️⃣ Inserisci i nomi delle persone e premi "Salva nomi".</p>
-        <p>2️⃣ Naviga il calendario e clicca su un giorno per inserire le ore.</p>
-        <p>3️⃣ Salva le ore del giorno (il sistema controlla che non siano negative o superiori a 24!).</p>
-        <p>4️⃣ Seleziona una persona e scarica il PDF del resoconto settimanale.</p>
-        <p>5️⃣ Usa Esporta/Ripristina Backup per salvare o recuperare tutti i tuoi dati.</p>
+        <p>1️⃣ Inserisci i nomi e premi Salva nomi.</p>
+        <p>2️⃣ Naviga il calendario e clicca un giorno.</p>
+        <p>3️⃣ Inserisci e salva le ore.</p>
+        <p>4️⃣ Genera il PDF settimanale o mensile.</p>
+        <p>5️⃣ Esporta e ripristina il backup.</p>
     </div>
-
     <script>
         const COSTO_ORA = 12.5;
-        let nomi = ["Persona 1","Persona 2","Persona 3"];
+
+        let nomi = ["Persona 1", "Persona 2", "Persona 3"];
         let giornoAttivo = null;
         let dataVisualizzata = new Date();
-        let deferredPrompt;
+        let deferredPrompt = null;
+        let db = null;
+
+        const DB_NOME = "GestioneOreDB";
+        const DB_VER = 1;
 
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
         });
 
-        let db;
-        const DB_NOME = "GestioneOreDB";
-        const DB_VER = 1;
-
         function apriDB(){
-            return new Promise((risolvi,rifiuta)=>{
-                const richiesta = indexedDB.open(DB_NOME,DB_VER);
+            return new Promise((risolvi, rifiuta) => {
+                const richiesta = indexedDB.open(DB_NOME, DB_VER);
+
                 richiesta.onupgradeneeded = e => {
                     db = e.target.result;
+
                     if(!db.objectStoreNames.contains("oreGiornaliere")){
-                        db.createObjectStore("oreGiornaliere",{keyPath:"data"});
+                        db.createObjectStore("oreGiornaliere", { keyPath: "data" });
                     }
+
                     if(!db.objectStoreNames.contains("impostazioni")){
-                        db.createObjectStore("impostazioni",{keyPath:"chiave"});
+                        db.createObjectStore("impostazioni", { keyPath: "chiave" });
                     }
                 };
+
                 richiesta.onsuccess = e => {
                     db = e.target.result;
                     risolvi();
                 };
-                richiesta.onerror = e => rifiuta(e.target.error);
-            })
+
+                richiesta.onerror = () => rifiuta(richiesta.error);
+            });
         }
 
-        async function salvaOreDB(data,ore){
-            const tx = db.transaction("oreGiornaliere","readwrite");
+        async function salvaOreDB(data, ore){
+            const tx = db.transaction("oreGiornaliere", "readwrite");
             const store = tx.objectStore("oreGiornaliere");
-            store.put({data,ore});
+            store.put({ data, ore });
+
+            return new Promise((risolvi, rifiuta) => {
+                tx.oncomplete = risolvi;
+                tx.onerror = () => rifiuta(tx.error);
+            });
         }
 
         async function caricaOreDB(data){
-            return new Promise(risolvi=>{
-                const tx = db.transaction("oreGiornaliere","readonly");
+            return new Promise(risolvi => {
+                const tx = db.transaction("oreGiornaliere", "readonly");
                 const store = tx.objectStore("oreGiornaliere");
                 const richiesta = store.get(data);
-                richiesta.onsuccess = ()=> risolvi(richiesta.result?.ore || [0,0,0]);
-            })
+
+                richiesta.onsuccess = () => {
+                    risolvi(richiesta.result?.ore || [0, 0, 0]);
+                };
+
+                richiesta.onerror = () => risolvi([0, 0, 0]);
+            });
         }
 
-        async function salvaImpostazioniDB(chiave,valore){
-            const tx = db.transaction("impostazioni","readwrite");
+        async function salvaImpostazioniDB(chiave, valore){
+            const tx = db.transaction("impostazioni", "readwrite");
             const store = tx.objectStore("impostazioni");
-            store.put({chiave,valore});
+            store.put({ chiave, valore });
+
+            return new Promise((risolvi, rifiuta) => {
+                tx.oncomplete = risolvi;
+                tx.onerror = () => rifiuta(tx.error);
+            });
         }
 
         async function caricaImpostazioniDB(chiave){
-            return new Promise(risolvi=>{
-                const tx = db.transaction("impostazioni","readonly");
+            return new Promise(risolvi => {
+                const tx = db.transaction("impostazioni", "readonly");
                 const store = tx.objectStore("impostazioni");
                 const richiesta = store.get(chiave);
-                richiesta.onsuccess = ()=> risolvi(richiesta.result?.valore);
-            })
+
+                richiesta.onsuccess = () => {
+                    risolvi(richiesta.result?.valore);
+                };
+
+                richiesta.onerror = () => risolvi(null);
+            });
         }
 
         async function caricaTuttiDati(){
-            const tx = db.transaction("oreGiornaliere","readonly");
-            const store = tx.objectStore("oreGiornaliere");
-            const richiesta = store.getAll();
-            return new Promise(risolvi=>{
-                richiesta.onsuccess = ()=> risolvi(richiesta.result);
-            })
+            return new Promise((risolvi, rifiuta) => {
+                const tx = db.transaction("oreGiornaliere", "readonly");
+                const store = tx.objectStore("oreGiornaliere");
+                const richiesta = store.getAll();
+
+                richiesta.onsuccess = () => risolvi(richiesta.result || []);
+                richiesta.onerror = () => rifiuta(richiesta.error);
+            });
         }
 
         async function calcolaRiepilogoSettimanale(){
-            const oggi = new Date(dataVisualizzata);
-            const inizioSett = new Date(oggi);
-            inizioSett.setDate(oggi.getDate() - oggi.getDay());
-            
-            let tot1 = 0, tot2 = 0, tot3 = 0;
-            for(let i=0; i<7; i++){
+            const inizioSett = new Date(dataVisualizzata);
+            inizioSett.setDate(dataVisualizzata.getDate() - dataVisualizzata.getDay());
+
+            let tot1 = 0;
+            let tot2 = 0;
+            let tot3 = 0;
+
+            for(let i = 0; i < 7; i++){
                 const d = new Date(inizioSett);
                 d.setDate(inizioSett.getDate() + i);
-                const s = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+                const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                 const o = await caricaOreDB(s);
-                tot1 += o[0];
-                tot2 += o[1];
-                tot3 += o[2];
+
+                tot1 += Number(o[0]) || 0;
+                tot2 += Number(o[1]) || 0;
+                tot3 += Number(o[2]) || 0;
             }
+
             const totaleGenerale = tot1 + tot2 + tot3;
-            document.getElementById("riepilogoSettimana").innerHTML = 
-            `<div style="display:flex;justify-content:space-between;padding:2px 0">
-                <span><strong>${nomi[0]}:</strong></span>
-                <span>${tot1} ore</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:2px 0">
-                <span><strong>${nomi[1]}:</strong></span>
-                <span>${tot2} ore</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:2px 0">
-                <span><strong>${nomi[2]}:</strong></span>
-                <span>${tot3} ore</span>
-            </div>
-            <div style="border-top:1px solid #ddd;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
-                <span>Totale:</span>
-                <span>${totaleGenerale} ore</span>
-            </div>`;
+
+            document.getElementById("riepilogoSettimana").innerHTML =
+                `<div style="display:flex;justify-content:space-between;padding:2px 0">
+                    <span><strong>${nomi[0]}:</strong></span>
+                    <span>${tot1} ore</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:2px 0">
+                    <span><strong>${nomi[1]}:</strong></span>
+                    <span>${tot2} ore</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:2px 0">
+                    <span><strong>${nomi[2]}:</strong></span>
+                    <span>${tot3} ore</span>
+                </div>
+                <div style="border-top:1px solid #ddd;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
+                    <span>Totale:</span>
+                    <span>${totaleGenerale} ore</span>
+                </div>`;
         }
-        
-        function validaOre(o1,o2,o3){
+
+        function validaOre(o1, o2, o3){
             const msg = document.getElementById("messaggioValidazione");
             const maxOreGiorno = 24;
-            if(o1<0 || o2<0 || o3<0){
+
+            if(o1 < 0 || o2 < 0 || o3 < 0){
                 msg.innerHTML = `<div class="errore">❌ Le ore non possono essere negative!</div>`;
                 return false;
             }
-            if(o1>maxOreGiorno || o2>maxOreGiorno || o3>maxOreGiorno){
+
+            if(o1 > maxOreGiorno || o2 > maxOreGiorno || o3 > maxOreGiorno){
                 msg.innerHTML = `<div class="errore">❌ Non puoi inserire più di 24 ore al giorno per persona!</div>`;
                 return false;
             }
+
             msg.innerHTML = `<div class="successo">✅ Ore valide!</div>`;
             return true;
         }
 
         async function salvaNomi(){
-            nomi[0]=document.getElementById("nome1").value||"Persona 1";
-            nomi[1]=document.getElementById("nome2").value||"Persona 2";
-            nomi[2]=document.getElementById("nome3").value||"Persona 3";
-            await salvaImpostazioniDB("nomi",nomi);
-            aggiornaEtichette();
-            aggiornaSelect();
-            calcolaRiepilogoSettimanale();
+            try {
+                nomi[0] = document.getElementById("nome1").value || "Persona 1";
+                nomi[1] = document.getElementById("nome2").value || "Persona 2";
+                nomi[2] = document.getElementById("nome3").value || "Persona 3";
+
+                await salvaImpostazioniDB("nomi", nomi);
+
+                aggiornaEtichette();
+                aggiornaSelect();
+                calcolaRiepilogoSettimanale();
+
+                alert("Nomi salvati");
+            } catch(err) {
+                console.error(err);
+                alert("Errore nel salvare i nomi");
+            }
         }
 
         function aggiornaEtichette(){
-            document.getElementById("nome1").value=nomi[0];
-            document.getElementById("nome2").value=nomi[1];
-            document.getElementById("nome3").value=nomi[2];
-            document.getElementById("label1").innerText=nomi[0];
-            document.getElementById("label2").innerText=nomi[1];
-            document.getElementById("label3").innerText=nomi[2];
-        }
-
-        function aggiornaSelect(){
-            const sel=document.getElementById("selPersona");
-            sel.innerHTML="";
-            nomi.forEach((n,i)=>{
-                const opt=document.createElement("option");
-                opt.value=i;
-                opt.innerText=n;
-                sel.appendChild(opt);
-            })
-        }
-
- function renderCalendario(){
-    const contenitore = document.getElementById("calendario");
-    console.log("render avviata", contenitore);
-console.log("dataVisualizzata", dataVisualizzata);
-     contenitore.innerHTML = "";
-
-    const mesi = [
-        "Gennaio","Febbraio","Marzo","Aprile",
-        "Maggio","Giugno","Luglio","Agosto",
-        "Settembre","Ottobre","Novembre","Dicembre"
-    ];
-    const giorniSett = ["L","M","M","G","V","S","D"];
-
-    document.getElementById("meseCorrente").innerText =
-        mesi[dataVisualizzata.getMonth()] + " " + dataVisualizzata.getFullYear();
-
-    const anno = dataVisualizzata.getFullYear();
-    const mese = dataVisualizzata.getMonth();
-
-    const primoGiorno = new Date(anno, mese, 1);
-    const ultimoGiorno = new Date(anno, mese + 1, 0);
-    const oggi = new Date();
-
-    // Intestazione
-    giorniSett.forEach(g => {
-        const intestazione = document.createElement("div");
-        intestazione.className = "giorno";
-        intestazione.style.fontWeight = "bold";
-        intestazione.style.background = "transparent";
-        intestazione.style.border = "none";
-        intestazione.innerText = g;
-        contenitore.appendChild(intestazione);
-    });
-
-    // Spazi vuoti
-    let giorniVuoti = primoGiorno.getDay() === 0 ? 6 : primoGiorno.getDay() - 1;
-
-    for(let i = 0; i < giorniVuoti; i++){
-        const vuoto = document.createElement("div");
-        vuoto.className = "giorno";
-        vuoto.innerText = "";
-        contenitore.appendChild(vuoto);
-    }
-
-    // Carica tutti i dati
-    caricaTuttiDati().then(tuttiDati => {
-        const mappaOre = {};
-
-        tuttiDati.forEach(riga => {
-            mappaOre[riga.data] = riga.ore;
-        });
-
-        for(let g = 1; g <= ultimoGiorno.getDate(); g++){
-            const el = document.createElement("div");
-            el.className = "giorno";
-
-            const dataString =
-                `${anno}-${String(mese + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
-
-            el.innerText = g;
-
-            const dataGiorno = new Date(dataString + "T00:00:00");
-
-            if(oggi.toDateString() === dataGiorno.toDateString()){
-                el.classList.add("oggi");
-            }
-
-            if(giornoAttivo === dataString){
-                el.classList.add("giorno-attivo");
-            }
-
-            const oreGiorno = mappaOre[dataString] || [0, 0, 0];
-            const sommaOre = Number(oreGiorno[0]) + Number(oreGiorno[1]) + Number(oreGiorno[2]);
-
-            if(sommaOre > 0){
-                el.classList.add("giorno-con-ore");
-            }
-
-            el.onclick = () => apriGiorno(dataString, g);
-            contenitore.appendChild(el);
-        }
-    }).catch(err => {
-        console.error("Errore caricamento calendario:", err);
-        contenitore.innerHTML =
-            "<div style='grid-column:1/-1;color:red'>Errore nel caricamento del calendario</div>";
-    });
-}
-
-async function apriGiorno(dataString,giorno){
-    giornoAttivo = dataString;
-    document.getElementById("giornoSelezionato").innerText = "📅 Giorno: " + giorno + " " + 
-        new Date(dataString+'T00:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'});
-    
-    const oreSalvate = await caricaOreDB(dataString);
-    document.getElementById("ore1").value = oreSalvate[0] || '';
-    document.getElementById("ore2").value = oreSalvate[1] || '';
-    document.getElementById("ore3").value = oreSalvate[2] || '';
-    
-    document.getElementById("messaggioValidazione").innerHTML = '';
-    renderCalendario();
-}
-
-async function salvaOreGiorno(){
-    if(!giornoAttivo){
-        alert("Seleziona prima un giorno dal calendario!");
-        return;
-    }
-    const o1 = parseFloat(document.getElementById("ore1").value) || 0;
-    const o2 = parseFloat(document.getElementById("ore2").value) || 0;
-    const o3 = parseFloat(document.getElementById("ore3").value) || 0;
-    
-    if(!validaOre(o1,o2,o3)) return;
-    
-    await salvaOreDB(giornoAttivo,[o1,o2,o3]);
-    renderCalendario();
-    calcolaRiepilogoSettimanale();
-    alert("✅ Ore salvate correttamente!");
-}
-
-function mesePrecedente(){
-    dataVisualizzata.setMonth(dataVisualizzata.getMonth()-1);
-    renderCalendario();
-}
-
-function meseSuccessivo(){
-    dataVisualizzata.setMonth(dataVisualizzata.getMonth()+1);
-    renderCalendario();
-}
-
-// ========== PDF SETTIMANALE PER QUALSIASI SETTIMANA ==========
-async function generaPDFSettimanale(){
-    const {jsPDF}=window.jspdf;
-    const doc=new jsPDF();
-    const idx=Number(document.getElementById("selPersona").value);
-    const nome=nomi[idx];
-    
-    const settimanaInput = document.getElementById("settimanaScelta").value;
-    if(!settimanaInput){
-        alert("Seleziona prima una settimana!");
-        return;
-    }
-    
-    const [anno, settimana] = settimanaInput.split('-W').map(Number);
-    const primoGiornoAnno = new Date(anno, 0, 1);
-    const giornoSettimana = primoGiornoAnno.getDay();
-    const inizioSett = new Date(primoGiornoAnno);
-    inizioSett.setDate(primoGiornoAnno.getDate() + (settimana - 1) * 7 - (giornoSettimana || 7) + 1);
-    
-    let oreTot=0;
-
-    doc.setFontSize(18);
-    doc.text("Resoconto Settimanale",105,20,{align:"center"});
-    doc.setFontSize(14);
-    doc.text("Persona: "+nome,20,40);
-    doc.text("Settimana: "+inizioSett.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'})+" - "+new Date(inizioSett.getTime()+6*86400000).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}),20,55);
-    doc.text("Costo orario: "+COSTO_ORA+" €/ora",20,70);
-    let y=85;
-
-    for(let i=0;i<7;i++){
-        const d=new Date(inizioSett);
-        d.setDate(inizioSett.getDate()+i);
-        const s=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        const o = await caricaOreDB(s);
-        const ore = o[idx];
-        oreTot+=ore;
-        const giorniSett = ["Domenica","Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato"];
-        doc.text(giorniSett[d.getDay()]+" "+d.toLocaleDateString('it-IT')+": "+ore+" ore",20,y);
-        y+=10;
-    }
-    const importo=oreTot*COSTO_ORA;
-    doc.setFontSize(16);
-    doc.text("TOTALE ORE SETTIMANA: "+oreTot,20,y+10);
-    doc.text("IMPORTO DOVUTO: "+importo.toFixed(2)+" €",20,y+25);
-    doc.save("Resoconto_"+nome+"_S"+settimana+"_"+anno+".pdf");
-}
-
-// ========== PDF MENSILE TUTTE LE PERSONE ==========
-async function generaPDFMensileTutte(){
-    const {jsPDF}=window.jspdf;
-    const doc=new jsPDF();
-    
-    const meseInput = document.getElementById("meseScelto").value;
-    if(!meseInput){
-        alert("Seleziona prima un mese!");
-        return;
-    }
-    
-    const [anno, mese] = meseInput.split('-').map(Number);
-    const nomeMese = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"][mese-1];
-    const ultimoGiorno = new Date(anno, mese, 0).getDate();
-    
-    doc.setFontSize(18);
-    doc.text("Resoconto Mensile",105,20,{align:"center"});
-    doc.setFontSize(14);
-    doc.text("Mese: "+nomeMese+" "+anno,20,35);
-    doc.text("Costo orario: "+COSTO_ORA+" €/ora",20,50);
-    
-    let y=70;
-    const totaliMese = [0,0,0];
-    
-    doc.setFontSize(11);
-    doc.text("Giorno",15,y);
-    doc.text(nomi[0],55,y,{align:"center"});
-    doc.text(nomi[1],90,y,{align:"center"});
-    doc.text(nomi[2],125,y,{align:"center"});
-    doc.line(15,y+3,135,y+3);
-    y+=10;
-    
-    for(let g=1;g<=ultimoGiorno;g++){
-        const s=`${anno}-${String(mese).padStart(2,'0')}-${String(g).padStart(2,'0')}`;
-        const o = await caricaOreDB(s);
-        totaliMese[0]+=o[0];
-        totaliMese[1]+=o[1];
-        totaliMese[2]+=o[2];
-        doc.text(String(g),15,y);
-        doc.text(String(o[0]),55,y,{align:"center"});
-        doc.text(String(o[1]),90,y,{align:"center"});
-        doc.text(String(o[2]),125,y,{align:"center"});
-        y+=7;
-        if(y>275){
-            doc.addPage();
-            y=20;
-        }
-    }
-    
-    y+=5;
-    doc.line(15,y,135,y);
-    y+=8;
-    doc.setFontSize(12);
-    doc.text("TOTALE ORE:",15,y);
-    doc.text(String(totaliMese[0]),55,y,{align:"center"});
-    doc.text(String(totaliMese[1]),90,y,{align:"center"});
-    doc.text(String(totaliMese[2]),125,y,{align:"center"});
-    
-    y+=12;
-    doc.text("IMPORTO €:",15,y);
-    doc.text((totaliMese[0]*COSTO_ORA).toFixed(2),55,y,{align:"center"});
-    doc.text((totaliMese[1]*COSTO_ORA).toFixed(2),90,y,{align:"center"});
-    doc.text((totaliMese[2]*COSTO_ORA).toFixed(2),125,y,{align:"center"});
-    
-    doc.save("Resoconto_Mensile_"+nomeMese+"_"+anno+".pdf");
-}
-
-// ========== ESPORTA BACKUP ==========
-async function esportaBackup(){
-    const tuttiDati = await caricaTuttiDati();
-    const backup = {
-        versione: "1.0",
-        data: new Date().toISOString(),
-        nomi: nomi,
-        ore: tuttiDati
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = "backup_ore_"+new Date().toISOString().slice(0,10)+".json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-    alert("✅ Backup esportato con successo!");
-}
-
-// ========== RIPRISTINA BACKUP ==========
-async function ripristinaBackup(event){
-    const file = event.target.files[0];
-    if(!file) return;
-    if(!confirm("⚠️ Attenzione: i dati attuali verranno sostituiti. Continuare?")) {
-        event.target.value = "";
-        return;
-    }
-    
-    const reader = new FileReader();
-    reader.onload = async function(e){
-        try {
-            const backup = JSON.parse(e.target.result);
-            if(!backup.ore || !backup.nomi) throw new Error("File non valido");
-            
-            nomi = backup.nomi;
             document.getElementById("nome1").value = nomi[0];
             document.getElementById("nome2").value = nomi[1];
             document.getElementById("nome3").value = nomi[2];
+
+            document.getElementById("label1").innerText = nomi[0];
+            document.getElementById("label2").innerText = nomi[1];
+            document.getElementById("label3").innerText = nomi[2];
+        }
+
+        function aggiornaSelect(){
+            const sel = document.getElementById("selPersona");
+            sel.innerHTML = "";
+
+            nomi.forEach((n, i) => {
+                const opt = document.createElement("option");
+                opt.value = i;
+                opt.innerText = n;
+                sel.appendChild(opt);
+            });
+        }
+        function renderCalendario(){
+            const contenitore = document.getElementById("calendario");
+
+            if(!contenitore){
+                console.error("Manca #calendario");
+                return;
+            }
+
+            contenitore.innerHTML = "";
+
+            const mesi = [
+                "Gennaio","Febbraio","Marzo","Aprile",
+                "Maggio","Giugno","Luglio","Agosto",
+                "Settembre","Ottobre","Novembre","Dicembre"
+            ];
+
+            const giorniSett = ["L","M","M","G","V","S","D"];
+
+            document.getElementById("meseCorrente").innerText =
+                mesi[dataVisualizzata.getMonth()] + " " + dataVisualizzata.getFullYear();
+
+            const anno = dataVisualizzata.getFullYear();
+            const mese = dataVisualizzata.getMonth();
+
+            const primoGiorno = new Date(anno, mese, 1);
+            const ultimoGiorno = new Date(anno, mese + 1, 0);
+            const oggi = new Date();
+
+            giorniSett.forEach(g => {
+                const intestazione = document.createElement("div");
+                intestazione.className = "giorno";
+                intestazione.style.fontWeight = "bold";
+                intestazione.style.background = "transparent";
+                intestazione.style.border = "none";
+                intestazione.innerText = g;
+                contenitore.appendChild(intestazione);
+            });
+
+            const giornoSettimana = primoGiorno.getDay();
+            const giorniVuoti = giornoSettimana === 0 ? 6 : giornoSettimana - 1;
+
+            for(let i = 0; i < giorniVuoti; i++){
+                const vuoto = document.createElement("div");
+                vuoto.className = "giorno";
+                vuoto.innerText = "";
+                contenitore.appendChild(vuoto);
+            }
+
+            caricaTuttiDati().then(tuttiDati => {
+                const mappaOre = {};
+
+                tuttiDati.forEach(riga => {
+                    mappaOre[riga.data] = riga.ore;
+                });
+
+                for(let g = 1; g <= ultimoGiorno.getDate(); g++){
+                    const el = document.createElement("div");
+                    el.className = "giorno";
+
+                    const dataString =
+                        `${anno}-${String(mese + 1).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
+
+                    el.innerText = g;
+
+                    const dataGiorno = new Date(dataString + "T00:00:00");
+
+                    if(oggi.toDateString() === dataGiorno.toDateString()){
+                        el.classList.add("oggi");
+                    }
+
+                    if(giornoAttivo === dataString){
+                        el.classList.add("giorno-attivo");
+                    }
+
+                    const oreGiorno = mappaOre[dataString] || [0, 0, 0];
+                    const sommaOre =
+                        Number(oreGiorno[0]) +
+                        Number(oreGiorno[1]) +
+                        Number(oreGiorno[2]);
+
+                    if(sommaOre > 0){
+                        el.classList.add("giorno-con-ore");
+                    }
+
+                    el.onclick = () => apriGiorno(dataString, g);
+                    contenitore.appendChild(el);
+                }
+            }).catch(err => {
+                console.error("Errore caricamento calendario:", err);
+                contenitore.innerHTML =
+                    "<div style='grid-column:1/-1;color:red;padding:10px'>Errore nel caricamento calendario</div>";
+            });
+        }
+
+        async function apriGiorno(dataString, giorno){
+            giornoAttivo = dataString;
+
+            document.getElementById("giornoSelezionato").innerText =
+                "📅 Giorno: " + giorno + " " +
+                new Date(dataString + "T00:00:00").toLocaleDateString('it-IT', {
+                    month: 'long',
+                    year: 'numeric'
+                });
+
+            const oreSalvate = await caricaOreDB(dataString);
+
+            document.getElementById("ore1").value = oreSalvate[0] ?? '';
+            document.getElementById("ore2").value = oreSalvate[1] ?? '';
+            document.getElementById("ore3").value = oreSalvate[2] ?? '';
+
+            document.getElementById("messaggioValidazione").innerHTML = '';
+            renderCalendario();
+        }
+
+        async function salvaOreGiorno(){
+            if(!giornoAttivo){
+                alert("Seleziona prima un giorno dal calendario!");
+                return;
+            }
+
+            const o1 = parseFloat(document.getElementById("ore1").value) || 0;
+            const o2 = parseFloat(document.getElementById("ore2").value) || 0;
+            const o3 = parseFloat(document.getElementById("ore3").value) || 0;
+
+            if(!validaOre(o1, o2, o3)) return;
+
+            try {
+                await salvaOreDB(giornoAttivo, [o1, o2, o3]);
+                renderCalendario();
+                calcolaRiepilogoSettimanale();
+                alert("✅ Ore salvate correttamente!");
+            } catch(err) {
+                console.error(err);
+                alert("Errore nel salvare le ore");
+            }
+        }
+
+        function mesePrecedente(){
+            dataVisualizzata.setMonth(dataVisualizzata.getMonth() - 1);
+            renderCalendario();
+        }
+
+        function meseSuccessivo(){
+            dataVisualizzata.setMonth(dataVisualizzata.getMonth() + 1);
+            renderCalendario();
+        }
+        // ========== PDF SETTIMANALE ==========
+        async function generaPDFSettimanale(){
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const idx = Number(document.getElementById("selPersona").value);
+            const nome = nomi[idx];
+
+            const settimanaInput = document.getElementById("settimanaScelta").value;
+            if(!settimanaInput){
+                alert("Seleziona prima una settimana!");
+                return;
+            }
+
+            const [anno, settimana] = settimanaInput.split('-W').map(Number);
+
+            const primoGiornoAnno = new Date(anno, 0, 1);
+            const giornoSettimana = primoGiornoAnno.getDay();
+            const inizioSett = new Date(primoGiornoAnno);
+
+            inizioSett.setDate(
+                primoGiornoAnno.getDate()
+                + (settimana - 1) * 7
+                - (giornoSettimana || 7)
+                + 1
+            );
+
+            let oreTot = 0;
+
+            doc.setFontSize(18);
+            doc.text("Resoconto Settimanale", 105, 20, { align: "center" });
+
+            doc.setFontSize(14);
+            doc.text("Persona: " + nome, 20, 40);
+
+            const fineSett = new Date(inizioSett);
+            fineSett.setDate(inizioSett.getDate() + 6);
+
+            doc.text(
+                "Settimana: "
+                + inizioSett.toLocaleDateString('it-IT')
+                + " - "
+                + fineSett.toLocaleDateString('it-IT'),
+                20,
+                55
+            );
+
+            doc.text("Costo orario: " + COSTO_ORA + " €/ora", 20, 70);
+
+            let y = 85;
+            const giorniSett = [
+                "Domenica", "Lunedì", "Martedì",
+                "Mercoledì", "Giovedì", "Venerdì", "Sabato"
+            ];
+
+            for(let i = 0; i < 7; i++){
+                const d = new Date(inizioSett);
+                d.setDate(inizioSett.getDate() + i);
+
+                const s =
+                    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+                const o = await caricaOreDB(s);
+                const ore = Number(o[idx]) || 0;
+                oreTot += ore;
+
+                doc.text(
+                    giorniSett[d.getDay()]
+                    + " "
+                    + d.toLocaleDateString('it-IT')
+                    + ": "
+                    + ore
+                    + " ore",
+                    20,
+                    y
+                );
+
+                y += 10;
+            }
+
+            const importo = oreTot * COSTO_ORA;
+
+            doc.setFontSize(16);
+            doc.text("TOTALE ORE SETTIMANA: " + oreTot, 20, y + 10);
+            doc.text("IMPORTO DOVUTO: " + importo.toFixed(2) + " €", 20, y + 25);
+
+            doc.save("Resoconto_" + nome + "_S" + settimana + "_" + anno + ".pdf");
+        }
+
+        // ========== PDF MENSILE ==========
+        async function generaPDFMensileTutte(){
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const meseInput = document.getElementById("meseScelto").value;
+            if(!meseInput){
+                alert("Seleziona prima un mese!");
+                return;
+            }
+
+            const [anno, mese] = meseInput.split('-').map(Number);
+
+            const nomeMese = [
+                "Gennaio","Febbraio","Marzo","Aprile",
+                "Maggio","Giugno","Luglio","Agosto",
+                "Settembre","Ottobre","Novembre","Dicembre"
+            ][mese - 1];
+
+            const ultimoGiorno = new Date(anno, mese, 0).getDate();
+
+            doc.setFontSize(18);
+            doc.text("Resoconto Mensile", 105, 20, { align: "center" });
+
+            doc.setFontSize(14);
+            doc.text("Mese: " + nomeMese + " " + anno, 20, 35);
+            doc.text("Costo orario: " + COSTO_ORA + " €/ora", 20, 50);
+
+            let y = 70;
+            const totaliMese = [0, 0, 0];
+
+            doc.setFontSize(11);
+            doc.text("Giorno", 15, y);
+            doc.text(nomi[0], 55, y, { align: "center" });
+            doc.text(nomi[1], 90, y, { align: "center" });
+            doc.text(nomi[2], 125, y, { align: "center" });
+            doc.line(15, y + 3, 135, y + 3);
+
+            y += 10;
+
+            for(let g = 1; g <= ultimoGiorno; g++){
+                const s =
+                    `${anno}-${String(mese).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
+
+                const o = await caricaOreDB(s);
+
+                totaliMese[0] += Number(o[0]) || 0;
+                totaliMese[1] += Number(o[1]) || 0;
+                totaliMese[2] += Number(o[2]) || 0;
+
+                doc.text(String(g), 15, y);
+                doc.text(String(totaliMese[0] ? o[0] : 0), 55, y, { align: "center" });
+                doc.text(String(o[1] || 0), 90, y, { align: "center" });
+                doc.text(String(o[2] || 0), 125, y, { align: "center" });
+
+                y += 7;
+
+                if(y > 275){
+                    doc.addPage();
+                    y = 20;
+                }
+            }
+
+            y += 5;
+            doc.line(15, y, 135, y);
+            y += 8;
+
+            doc.setFontSize(12);
+            doc.text("TOTALE ORE:", 15, y);
+            doc.text(String(totaliMese[0]), 55, y, { align: "center" });
+            doc.text(String(totaliMese[1]), 90, y, { align: "center" });
+            doc.text(String(totaliMese[2]), 125, y, { align: "center" });
+
+            y += 12;
+            doc.text("IMPORTO €:", 15, y);
+            doc.text((totaliMese[0] * COSTO_ORA).toFixed(2), 55, y, { align: "center" });
+            doc.text((totaliMese[1] * COSTO_ORA).toFixed(2), 90, y, { align: "center" });
+            doc.text((totaliMese[2] * COSTO_ORA).toFixed(2), 125, y, { align: "center" });
+
+            doc.save("Resoconto_Mensile_" + nomeMese + "_" + anno + ".pdf");
+        }
+        // ========== ESPORTA BACKUP ==========
+        async function esportaBackup(){
+            try {
+                const tuttiDati = await caricaTuttiDati();
+                const nomiSalvati = await caricaImpostazioniDB("nomi");
+
+                const backup = {
+                    versione: 1,
+                    dataEsportazione: new Date().toISOString(),
+                    nomi: nomiSalvati || nomi,
+                    ore: tuttiDati
+                };
+
+                const json = JSON.stringify(backup, null, 2);
+                const blob = new Blob([json], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement("a");
+                const data = new Date();
+                const nomeFile =
+                    "backup_ore_"
+                    + data.getFullYear()
+                    + String(data.getMonth() + 1).padStart(2, "0")
+                    + String(data.getDate()).padStart(2, "0")
+                    + ".json";
+
+                a.href = url;
+                a.download = nomeFile;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                alert("✅ Backup esportato!");
+            } catch(err) {
+                console.error(err);
+                alert("Errore nell'esportazione del backup");
+            }
+        }
+
+        // ========== RIPRISTINA BACKUP ==========
+        async function ripristinaBackup(event){
+            const file = event.target.files[0];
+            if(!file) return;
+
+            if(!confirm("⚠️ I dati attuali verranno sostituiti. Continuare?")){
+                event.target.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+
+            reader.onload = async function(e){
+                try {
+                    const backup = JSON.parse(e.target.result);
+
+                    if(!backup.ore || !Array.isArray(backup.ore)){
+                        throw new Error("File non valido");
+                    }
+
+                    if(backup.nomi && Array.isArray(backup.nomi)){
+                        nomi = backup.nomi;
+                    }
+
+                    const tx = db.transaction("oreGiornaliere", "readwrite");
+                    const store = tx.objectStore("oreGiornaliere");
+                    store.clear();
+
+                    for(const riga of backup.ore){
+                        if(riga.data && Array.isArray(riga.ore)){
+                            store.put(riga);
+                        }
+                    }
+
+                    await new Promise((risolvi, rifiuta) => {
+                        tx.oncomplete = risolvi;
+                        tx.onerror = () => rifiuta(tx.error);
+                    });
+
+                    await salvaImpostazioniDB("nomi", nomi);
+
+                    aggiornaEtichette();
+                    aggiornaSelect();
+                    renderCalendario();
+                    calcolaRiepilogoSettimanale();
+
+                    alert("✅ Backup ripristinato con successo!");
+                } catch(err) {
+                    console.error(err);
+                    alert("❌ Errore nel ripristino: " + err.message);
+                }
+            };
+
+            reader.readAsText(file);
+            event.target.value = "";
+        }
+
+        // ========== SERVICE WORKER ==========
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(() => console.log("Service Worker registrato"))
+                    .catch(err => console.log("Service Worker errore:", err));
+            });
+        }
+
+        // ========== INIZIALIZZAZIONE ==========
+        apriDB().then(async () => {
+            console.log("DB APERTO");
+
+            const oggi = new Date();
+
+            document.getElementById("meseScelto").value =
+                oggi.toISOString().slice(0, 7);
+
+            const nomiSalvati = await caricaImpostazioniDB("nomi");
+
+            if(nomiSalvati && Array.isArray(nomiSalvati)){
+                nomi = nomiSalvati;
+            }
+
             aggiornaEtichette();
             aggiornaSelect();
-            calcolaRiepilogoSettimanale();
-            
-            const tx = db.transaction("oreGiornaliere", "readwrite");
-            await tx.objectStore("oreGiornaliere").clear();
-            for(const riga of backup.ore){
-                await tx.objectStore("oreGiornaliere").put(riga);
-            }
-            await tx.complete;
-            
+
             renderCalendario();
-            alert("✅ Backup ripristinato con successo!");
-        } catch(err) {
-            alert("❌ Errore nel ripristino: "+err.message);
-        }
-    };
-    reader.readAsText(file);
-    event.target.value = "";
-}
+            calcolaRiepilogoSettimanale();
 
-// ========== REGISTRAZIONE SERVICE WORKER ==========
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('service-worker.js')
-            .then(reg => console.log("Service Worker registrato"))
-            .catch(err => console.log("Service Worker errore:", err));
-    });
-}
+            console.log("INIZIALIZZAZIONE COMPLETATA");
 
-// ========== INIZIALIZZAZIONE APP ==========
-apriDB().then(async ()=>{
-    const oggi = new Date();
-    document.getElementById("meseScelto").value = oggi.toISOString().slice(0,7);
-    
-    const primoGiornoAnno = new Date(oggi.getFullYear(), 0, 1);
-    const giornoSettimana = primoGiornoAnno.getDay();
-    const numeroSettimana = Math.ceil((oggi - primoGiornoAnno) / (7 * 24 * 60 * 60 * 1000));
-    document.getElementById("settimanaScelta").value = oggi.getFullYear()+"-W"+String(numeroSettimana).padStart(2,'0');
-    
-    const nomiSalvati = await caricaImpostazioniDB("nomi");
-    if(nomiSalvati) nomi = nomiSalvati;
-    aggiornaEtichette();
-    aggiornaSelect();
-    renderCalendario();
-    calcolaRiepilogoSettimanale();
-});
+        }).catch(err => {
+            console.error("ERRORE INIZIALIZZAZIONE:", err);
+            alert("Errore avvio: " + err.message);
+        });
     </script>
 </body>
 </html>
